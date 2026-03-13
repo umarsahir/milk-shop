@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Smart Milk Record</title>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Nastaliq+Urdu:wght@400;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons (via CDN for single file convenience) -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- jsPDF for PDF Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    
+    <style>
+        :root {
+            /* Light Theme */
+            --bg-primary: #F8FAFC;
+            --bg-secondary: #FFFFFF;
+            --accent-primary: #3B82F6; /* Royal Blue */
+            --accent-secondary: #10B981; /* Green for Earnings */
+            --text-primary: #1E293B;
+            --text-secondary: #64748B;
+            --border-color: #E2E8F0;
+            --card-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+            --milk-cream: #FFFDF7;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0F172A;
+            --bg-secondary: #1E293B;
+            --text-primary: #F8FAFC;
+            --text-secondary: #94A3B8;
+            --border-color: #334155;
+            --card-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.3);
+            --milk-cream: #1E293B;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            font-family: 'Inter', sans-serif;
+        }
+
+        [dir="rtl"] * {
+            font-family: 'Noto Nastaliq Urdu', serif;
+        }
+
+        body {
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.5;
+            overflow-x: hidden;
+            transition: background-color 0.3s ease;
+        }
+
+        /* Layout */
+        .app-container {
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+            padding-bottom: calc(70px + var(--safe-area-bottom));
+        }
+
+        header {
+            background-color: var(--bg-secondary);
+            padding: 1rem;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1);
+        }
+
+        .header-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--accent-primary);
+        }
+
+        /* Views */
+        .view {
+            display: none;
+            padding: 1rem;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .view.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Cards */
+        .card {
+            background-color: var(--bg-secondary);
+            border-radius: 1rem;
+            padding: 1.25rem;
+            margin-bottom: 1rem;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .stat-card {
+            background-color: var(--bg-secondary);
+            padding: 1rem;
+            border-radius: 0.75rem;
+            text-align: center;
+            border: 1px solid var(--border-color);
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            display: block;
+            margin-top: 0.25rem;
+        }
+
+        .stat-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+        }
+
+        /* Forms */
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 0.5rem;
+            color: var(--text-secondary);
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+            border: 1px solid var(--border-color);
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input:focus {
+            border-color: var(--accent-primary);
+        }
+
+        /* Buttons */
+        .btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.75rem;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: all 0.2s;
+            width: 100%;
+            font-size: 1rem;
+        }
+
+        .btn-primary { background-color: var(--accent-primary); color: white; }
+        .btn-success { background-color: var(--accent-secondary); color: white; }
+        .btn-outline { background-color: transparent; border: 1px solid var(--border-color); color: var(--text-primary); }
+
+        .btn:active { transform: scale(0.98); opacity: 0.9; }
+
+        /* Navigation */
+        nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: var(--bg-secondary);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-around;
+            padding: 0.5rem 0.5rem calc(0.5rem + var(--safe-area-bottom));
+            z-index: 1000;
+        }
+
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-size: 0.7rem;
+            padding: 0.25rem;
+            flex: 1;
+        }
+
+        .nav-item.active {
+            color: var(--accent-primary);
+        }
+
+        .nav-item i {
+            margin-bottom: 0.25rem;
+        }
+
+        /* Lists */
+        .item-list { margin-top: 1rem; }
+        .item-card {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .item-info h4 { margin-bottom: 0.25rem; }
+        .item-info p { font-size: 0.85rem; color: var(--text-secondary); }
+
+        /* Utilities */
+        .mt-2 { margin-top: 0.5rem; }
+        .mt-4 { margin-top: 1rem; }
+        .mb-4 { margin-bottom: 1rem; }
+        .text-center { text-align: center; }
+        .flex { display: flex; }
+        .justify-between { justify-content: space-between; }
+        .items-center { align-items: center; }
+        .gap-2 { gap: 0.5rem; }
+
+        /* RTL Specifics */
+        [dir="rtl"] .stat-card { text-align: right; }
+        [dir="rtl"] .header-title { font-family: 'Noto Nastaliq Urdu', serif; }
+        
+        /* Floating Action Button */
+        .fab {
+            position: fixed;
+            bottom: 90px;
+            right: 20px;
+            width: 56px;
+            height: 56px;
+            border-radius: 28px;
+            background-color: var(--accent-primary);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            z-index: 99;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .modal.active { display: flex; }
+        .modal-content {
+            background: var(--bg-secondary);
+            border-radius: 1.5rem;
+            width: 100%;
+            max-width: 400px;
+            padding: 1.5rem;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+    </style>
+</head>
+<body dir="ltr">
+
+<div class="app-container">
+    <header>
+        <div class="header-title" id="app-title">Smart Milk Record</div>
+        <button class="btn btn-outline" style="width: auto; padding: 0.5rem;" onclick="openModal('lang-modal')">
+            <i data-lucide="languages"></i>
+        </button>
+    </header>
+
+    <!-- Dashboard View -->
+    <main id="view-dashboard" class="view active">
+        <div class="stats-grid">
+            <div class="stat-card">
+                <i data-lucide="droplet" style="color: #3B82F6;"></i>
+                <span class="stat-label" data-i18n="today_milk">Today's Milk</span>
+                <span id="stat-today-milk" class="stat-value">0 L</span>
+            </div>
+            <div class="stat-card">
+                <i data-lucide="banknote" style="color: #10B981;"></i>
+                <span class="stat-label" data-i18n="today_earnings">Earnings</span>
+                <span id="stat-today-earnings" class="stat-value">Rs. 0</span>
+            </div>
+            <div class="stat-card">
+                <i data-lucide="users" style="color: #F59E0B;"></i>
+                <span class="stat-label" data-i18n="total_customers">Customers</span>
+                <span id="stat-total-customers" class="stat-value">0</span>
+            </div>
+            <div class="stat-card">
+                <i data-lucide="clock" style="color: #EF4444;"></i>
+                <span class="stat-label" data-i18n="pending_payments">Pending</span>
+                <span id="stat-pending-payments" class="stat-value">Rs. 0</span>
+            </div>
+        </div>
+
+        <h3 class="mb-4" data-i18n="recent_activity">Recent Activity</h3>
+        <div id="dashboard-activity-list" class="item-list">
+            <!-- Filled by JS -->
+            <p class="text-secondary text-center" data-i18n="no_activity">No activity today</p>
+        </div>
+    </main>
+
+    <!-- Customers View -->
+    <main id="view-customers" class="view">
+        <div class="flex justify-between items-center mb-4">
+            <h3 data-i18n="customers_list">Customers</h3>
+            <button class="btn btn-primary" style="width: auto;" onclick="openModal('add-customer-modal')">
+                <i data-lucide="plus"></i> <span data-i18n="add_new">Add New</span>
+            </button>
+        </div>
+        <div id="customer-list" class="item-list">
+            <!-- Filled by JS -->
+        </div>
+    </main>
+
+    <!-- Milk Entry View -->
+    <main id="view-diary" class="view">
+        <h3 class="mb-4" data-i18n="daily_record">Daily Milk Record</h3>
+        <div class="card">
+            <div id="diary-date-display" class="text-center font-bold mb-4" style="font-size: 1.1rem;"></div>
+            <div class="form-group">
+                <label data-i18n="select_customer">Select Customer</label>
+                <select id="diary-customer-select" onchange="updateDailyRecordForm()">
+                    <!-- Options filled by JS -->
+                </select>
+            </div>
+            <div class="stats-grid">
+                <div class="form-group">
+                    <label data-i18n="morning">Morning (L)</label>
+                    <input type="number" id="input-morning" step="0.5" placeholder="0.0">
+                </div>
+                <div class="form-group">
+                    <label data-i18n="evening">Evening (L)</label>
+                    <input type="number" id="input-evening" step="0.5" placeholder="0.0">
+                </div>
+            </div>
+            <button class="btn btn-primary" onclick="saveMilkEntry()">
+                <i data-lucide="save"></i> <span data-i18n="save_record">Save Record</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- Payments View -->
+    <main id="view-payments" class="view">
+        <h3 class="mb-4" data-i18n="payment_system">Payments</h3>
+        <div class="card">
+            <div class="form-group">
+                <label data-i18n="select_customer">Select Customer</label>
+                <select id="payment-customer-select" onchange="updatePaymentBalance()">
+                    <!-- Options filled by JS -->
+                </select>
+            </div>
+            <div class="stat-card mb-4" style="background-color: var(--bg-primary);">
+                <span class="stat-label" data-i18n="remaining_balance">Remaining Balance</span>
+                <span id="payment-balance-display" class="stat-value" style="color: #EF4444;">Rs. 0</span>
+            </div>
+            <div class="form-group">
+                <label data-i18n="amount_received">Amount Received (Rs.)</label>
+                <input type="number" id="input-payment-amount" placeholder="Enter amount">
+            </div>
+            <button class="btn btn-success" onclick="savePayment()">
+                <i data-lucide="check-circle"></i> <span data-i18n="add_payment">Add Payment</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- Reports View -->
+    <main id="view-reports" class="view">
+        <h3 class="mb-4" data-i18n="reports">Reports</h3>
+        
+        <div class="card">
+            <h4 class="mb-2" data-i18n="daily_report">Daily Report</h4>
+            <p class="text-secondary small mb-4" data-i18n="daily_report_desc">View today's milk and earnings summary.</p>
+            <button class="btn btn-outline" onclick="exportPDF('daily')">
+                <i data-lucide="file-text"></i> <span data-i18n="export_pdf">Export PDF</span>
+            </button>
+        </div>
+
+        <div class="card">
+            <h4 class="mb-2" data-i18n="monthly_earnings">Monthly Earnings</h4>
+            <p class="text-secondary small mb-4" data-i18n="monthly_report_desc">Full report for the current month.</p>
+            <button class="btn btn-outline" onclick="exportPDF('monthly')">
+                <i data-lucide="calendar"></i> <span data-i18n="export_pdf">Export PDF</span>
+            </button>
+        </div>
+    </main>
+
+    <!-- Settings View -->
+    <main id="view-settings" class="view">
+        <h3 class="mb-4" data-i18n="settings">Settings</h3>
+        
+        <div class="card flex justify-between items-center">
+            <div>
+                <h4 data-i18n="dark_mode">Dark Mode</h4>
+                <p class="text-secondary" style="font-size: 0.8rem;">Switch between light and dark themes</p>
+            </div>
+            <button class="btn btn-outline" style="width: auto; padding: 0.5rem;" onclick="toggleDarkMode()">
+                <i data-lucide="moon" id="dark-mode-icon"></i>
+            </button>
+        </div>
+
+        <div class="card">
+            <h4 data-i18n="price_per_liter">Milk Price (Per Liter)</h4>
+            <div class="flex gap-2 mt-2">
+                <input type="number" id="settings-price" value="200">
+                <button class="btn btn-primary" style="width: auto;" onclick="saveSettings()">Save</button>
+            </div>
+        </div>
+
+        <div class="card mt-4" style="border-color: #EF4444; opacity: 0.8;">
+            <h4 style="color: #EF4444;">Danger Zone</h4>
+            <button class="btn btn-outline mt-2" style="color: #EF4444; border-color: #EF4444;" onclick="resetAppData()">
+                <i data-lucide="trash-2"></i> Reset All Data
+            </button>
+        </div>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav>
+        <a href="#" class="nav-item active" onclick="switchView('dashboard', this)">
+            <i data-lucide="layout-dashboard"></i>
+            <span data-i18n="nav_dashboard">Dashboard</span>
+        </a>
+        <a href="#" class="nav-item" onclick="switchView('customers', this)">
+            <i data-lucide="users"></i>
+            <span data-i18n="nav_customers">Customers</span>
+        </a>
+        <a href="#" class="nav-item" onclick="switchView('diary', this)">
+            <i data-lucide="book-open"></i>
+            <span data-i18n="nav_diary">Diary</span>
+        </a>
+        <a href="#" class="nav-item" onclick="switchView('payments', this)">
+            <i data-lucide="wallet"></i>
+            <span data-i18n="nav_payments">Payments</span>
+        </a>
+        <a href="#" class="nav-item" onclick="switchView('settings', this)">
+            <i data-lucide="settings"></i>
+            <span data-i18n="nav_settings">Settings</span>
+        </a>
+    </nav>
+</div>
+
+<!-- Modals -->
+<div id="add-customer-modal" class="modal">
+    <div class="modal-content">
+        <div class="flex justify-between mb-4">
+            <h3 data-i18n="add_new_customer">New Customer</h3>
+            <button class="btn btn-outline" style="width: auto; padding: 0.25rem;" onclick="closeModal('add-customer-modal')">
+                <i data-lucide="x"></i>
+            </button>
+        </div>
+        <div class="form-group">
+            <label data-i18n="name">Customer Name</label>
+            <input type="text" id="cust-name">
+        </div>
+        <div class="form-group">
+            <label data-i18n="phone">Phone Number</label>
+            <input type="tel" id="cust-phone">
+        </div>
+        <div class="form-group">
+            <label data-i18n="address">Address</label>
+            <textarea id="cust-address" rows="2"></textarea>
+        </div>
+        <div class="form-group">
+            <label data-i18n="daily_qty">Daily Quantity (Liters)</label>
+            <input type="number" id="cust-qty" value="1" step="0.5">
+        </div>
+        <button class="btn btn-primary" onclick="addCustomer()">
+            <i data-lucide="user-plus"></i> <span data-i18n="save">Save Customer</span>
+        </button>
+    </div>
+</div>
+
+<div id="lang-modal" class="modal">
+    <div class="modal-content">
+        <h3 class="mb-4" data-i18n="select_language">Select Language</h3>
+        <button class="btn btn-outline mb-4" onclick="setLanguage('en')">English</button>
+        <button class="btn btn-outline" style="font-family: 'Noto Nastaliq Urdu', serif;" onclick="setLanguage('ur')">اردو (Urdu)</button>
+        <button class="btn btn-primary mt-4" onclick="closeModal('lang-modal')">Close</button>
+    </div>
+</div>
+
+<script>
+    // --- Translations ---
+    const translations = {
+        en: {
+            app_title: "Smart Milk Record",
+            today_milk: "Today's Milk",
+            today_earnings: "Earnings",
+            total_customers: "Customers",
+            pending_payments: "Pending",
+            recent_activity: "Recent Activity",
+            no_activity: "No activity today",
+            nav_dashboard: "Dashboard",
+            nav_customers: "Customers",
+            nav_diary: "Diary",
+            nav_payments: "Payments",
+            nav_settings: "Settings",
+            customers_list: "Customers List",
+            add_new: "Add New",
+            daily_record: "Daily Milk Record",
+            select_customer: "Select Customer",
+            morning: "Morning (L)",
+            evening: "Evening (L)",
+            save_record: "Save Record",
+            payment_system: "Payment System",
+            remaining_balance: "Remaining Balance",
+            amount_received: "Amount Received (Rs.)",
+            add_payment: "Add Payment",
+            reports: "Reports",
+            daily_report: "Daily Report",
+            monthly_earnings: "Monthly Earnings",
+            export_pdf: "Export PDF",
+            dark_mode: "Dark Mode",
+            price_per_liter: "Milk Price (Per Liter)",
+            add_new_customer: "New Customer",
+            name: "Customer Name",
+            phone: "Phone Number",
+            address: "Address",
+            daily_qty: "Daily Quantity (L)",
+            save: "Save",
+            select_language: "Select Language",
+            daily_report_desc: "View today's milk and earnings summary.",
+            monthly_report_desc: "Full report for the current month."
+        },
+        ur: {
+            app_title: "سمارٹ ملک ریکارڈ",
+            today_milk: "آج کا دودھ",
+            today_earnings: "آج کی کمائی",
+            total_customers: "کل گاہک",
+            pending_payments: "باقی رقم",
+            recent_activity: "حالیہ سرگرمی",
+            no_activity: "آج کی کوئی سرگرمی نہیں ہے",
+            nav_dashboard: "ڈیش بورڈ",
+            nav_customers: "گاہک",
+            nav_diary: "ڈائری",
+            nav_payments: "ادائیگی",
+            nav_settings: "سیٹنگز",
+            customers_list: "گاہکوں کی فہرست",
+            add_new: "نیا شامل کریں",
+            daily_record: "روزانہ کا ریکارڈ",
+            select_customer: "گاہک منتخب کریں",
+            morning: "صبح (لیٹر)",
+            evening: "شام (لیٹر)",
+            save_record: "ریکارڈ محفوظ کریں",
+            payment_system: "ادائیگی کا نظام",
+            remaining_balance: "بقیہ رقم",
+            amount_received: "وصول شدہ رقم (روپے)",
+            add_payment: "ادائیگی شامل کریں",
+            reports: "رپورٹس",
+            daily_report: "روزانہ رپورٹ",
+            monthly_earnings: "ماہانہ کمائی",
+            export_pdf: "پی ڈی ایف ایکسپورٹ",
+            dark_mode: "ڈارک موڈ",
+            price_per_liter: "دودھ کی قیمت (فی لیٹر)",
+            add_new_customer: "نیا گاہک",
+            name: "گاہک کا نام",
+            phone: "فون نمبر",
+            address: "پتہ",
+            daily_qty: "روزانہ کی مقدار",
+            save: "محفوظ کریں",
+            select_language: "زبان منتخب کریں",
+            daily_report_desc: "آج کے دودھ اور کمائی کا خلاصہ دیکھیں۔",
+            monthly_report_desc: "موجودہ مہینے کی مکمل رپورٹ۔"
+        }
+    };
+
+    // --- State Management ---
+    let state = {
+        lang: 'en',
+        theme: 'light',
+        pricePerLiter: 200,
+        customers: [], // { id, name, phone, address, dailyQty }
+        diary: {}, // 'YYYY-MM-DD': { customerId: { morning, evening } }
+        payments: [] // { id, customerId, amount, date }
+    };
+
+    // --- Initialization ---
+    function init() {
+        lucide.createIcons();
+        loadFromStorage();
+        applyLanguage();
+        applyTheme();
+        renderDashboard();
+        updateCustomerDropdowns();
+        
+        // Set date in dairy
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('diary-date-display').innerText = new Date().toLocaleDateString();
+    }
+
+    // --- Persistence ---
+    function loadFromStorage() {
+        const saved = localStorage.getItem('milk_shop_data');
+        if (saved) {
+            state = { ...state, ...JSON.parse(saved) };
+            if (!state.pricePerLiter) state.pricePerLiter = 200;
+        }
+    }
+
+    function saveToStorage() {
+        localStorage.setItem('milk_shop_data', JSON.stringify(state));
+    }
+
+    // --- UI Logic ---
+    function switchView(viewId, el) {
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        document.getElementById(`view-${viewId}`).classList.add('active');
+        
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        el.classList.add('active');
+
+        if (viewId === 'dashboard') renderDashboard();
+        if (viewId === 'customers') renderCustomers();
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add('active'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+    function setLanguage(l) {
+        state.lang = l;
+        document.body.dir = l === 'ur' ? 'rtl' : 'ltr';
+        applyLanguage();
+        saveToStorage();
+        closeModal('lang-modal');
+    }
+
+    function applyLanguage() {
+        const dict = translations[state.lang];
+        document.getElementById('app-title').innerText = dict.app_title;
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            if (dict[key]) el.innerText = dict[key];
+        });
+    }
+
+    function toggleDarkMode() {
+        state.theme = state.theme === 'light' ? 'dark' : 'light';
+        applyTheme();
+        saveToStorage();
+    }
+
+    function applyTheme() {
+        document.documentElement.setAttribute('data-theme', state.theme);
+        const icon = document.getElementById('dark-mode-icon');
+        icon.setAttribute('data-lucide', state.theme === 'light' ? 'moon' : 'sun');
+        lucide.createIcons();
+    }
+
+    // --- Data Handlers ---
+    function addCustomer() {
+        const name = document.getElementById('cust-name').value;
+        const phone = document.getElementById('cust-phone').value;
+        const address = document.getElementById('cust-address').value;
+        const qty = parseFloat(document.getElementById('cust-qty').value);
+
+        if (!name) return alert("Please enter a name");
+
+        const newCust = {
+            id: Date.now().toString(),
+            name, phone, address, dailyQty: qty
+        };
+
+        state.customers.push(newCust);
+        saveToStorage();
+        closeModal('add-customer-modal');
+        renderCustomers();
+        updateCustomerDropdowns();
+        
+        // Clear fields
+        document.getElementById('cust-name').value = '';
+        document.getElementById('cust-phone').value = '';
+        document.getElementById('cust-address').value = '';
+    }
+
+    function renderCustomers() {
+        const list = document.getElementById('customer-list');
+        list.innerHTML = '';
+        
+        if (state.customers.length === 0) {
+            list.innerHTML = `<p class="text-secondary text-center">No customers yet</p>`;
+            return;
+        }
+
+        state.customers.forEach(c => {
+            const div = document.createElement('div');
+            div.className = 'item-card';
+            div.innerHTML = `
+                <div class="item-info">
+                    <h4>${c.name}</h4>
+                    <p><i data-lucide="phone" size="14"></i> ${c.phone || '-'}</p>
+                    <p><i data-lucide="droplet" size="14"></i> ${c.dailyQty} L/day</p>
+                </div>
+                <button class="btn btn-outline" style="width: auto;" onclick="deleteCustomer('${c.id}')">
+                    <i data-lucide="trash-2"></i>
+                </button>
+            `;
+            list.appendChild(div);
+        });
+        lucide.createIcons();
+    }
+
+    function deleteCustomer(id) {
+        if (!confirm("Are you sure?")) return;
+        state.customers = state.customers.filter(c => c.id !== id);
+        saveToStorage();
+        renderCustomers();
+        updateCustomerDropdowns();
+    }
+
+    function updateCustomerDropdowns() {
+        const dairySel = document.getElementById('diary-customer-select');
+        const paySel = document.getElementById('payment-customer-select');
+        
+        const options = state.customers.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+        const placeholder = `<option value="">Choose...</option>`;
+        
+        dairySel.innerHTML = placeholder + options;
+        paySel.innerHTML = placeholder + options;
+    }
+
+    function saveMilkEntry() {
+        const cId = document.getElementById('diary-customer-select').value;
+        const morning = parseFloat(document.getElementById('input-morning').value) || 0;
+        const evening = parseFloat(document.getElementById('input-evening').value) || 0;
+
+        if (!cId) return alert("Select a customer");
+
+        const today = new Date().toISOString().split('T')[0];
+        if (!state.diary[today]) state.diary[today] = {};
+        
+        state.diary[today][cId] = { morning, evening };
+        saveToStorage();
+        alert("Entry saved!");
+        renderDashboard();
+    }
+
+    function updateDailyRecordForm() {
+        const cId = document.getElementById('diary-customer-select').value;
+        const today = new Date().toISOString().split('T')[0];
+        
+        if (state.diary[today] && state.diary[today][cId]) {
+            document.getElementById('input-morning').value = state.diary[today][cId].morning;
+            document.getElementById('input-evening').value = state.diary[today][cId].evening;
+        } else {
+            // Pre-fill with daily qty
+            const customer = state.customers.find(c => c.id === cId);
+            document.getElementById('input-morning').value = customer ? customer.dailyQty : 0;
+            document.getElementById('input-evening').value = 0;
+        }
+    }
+
+    function getCustomerBalance(cId) {
+        let totalDue = 0;
+        // Calculate all milk entries
+        Object.keys(state.diary).forEach(date => {
+            const dayEntries = state.diary[date];
+            if (dayEntries[cId]) {
+                const totalLiters = (dayEntries[cId].morning || 0) + (dayEntries[cId].evening || 0);
+                totalDue += totalLiters * state.pricePerLiter;
+            }
+        });
+
+        // Subtract all payments
+        let totalPaid = 0;
+        state.payments.filter(p => p.customerId === cId).forEach(p => totalPaid += p.amount);
+
+        return totalDue - totalPaid;
+    }
+
+    function updatePaymentBalance() {
+        const cId = document.getElementById('payment-customer-select').value;
+        if (!cId) {
+            document.getElementById('payment-balance-display').innerText = "Rs. 0";
+            return;
+        }
+        const bal = getCustomerBalance(cId);
+        document.getElementById('payment-balance-display').innerText = "Rs. " + bal.toLocaleString();
+    }
+
+    function savePayment() {
+        const cId = document.getElementById('payment-customer-select').value;
+        const amount = parseFloat(document.getElementById('input-payment-amount').value);
+
+        if (!cId || isNaN(amount)) return alert("Invalid entry");
+
+        state.payments.push({
+            id: Date.now().toString(),
+            customerId: cId,
+            amount: amount,
+            date: new Date().toISOString().split('T')[0]
+        });
+
+        saveToStorage();
+        alert("Payment recorded!");
+        document.getElementById('input-payment-amount').value = '';
+        updatePaymentBalance();
+        renderDashboard();
+    }
+
+    function saveSettings() {
+        state.pricePerLiter = parseFloat(document.getElementById('settings-price').value) || 200;
+        saveToStorage();
+        alert("Price updated!");
+    }
+
+    function resetAppData() {
+        if (!confirm("WIPE ALL DATA? This cannot be undone.")) return;
+        localStorage.removeItem('milk_shop_data');
+        location.reload();
+    }
+
+    function renderDashboard() {
+        const today = new Date().toISOString().split('T')[0];
+        let totalMilk = 0;
+        let totalEarn = 0;
+        let pending = 0;
+
+        // Stats for cards
+        if (state.diary[today]) {
+            Object.values(state.diary[today]).forEach(entry => {
+                const l = (entry.morning || 0) + (entry.evening || 0);
+                totalMilk += l;
+                totalEarn += l * state.pricePerLiter;
+            });
+        }
+
+        // Global pending
+        state.customers.forEach(c => {
+            pending += getCustomerBalance(c.id);
+        });
+
+        document.getElementById('stat-today-milk').innerText = totalMilk + " L";
+        document.getElementById('stat-today-earnings').innerText = "Rs. " + totalEarn.toLocaleString();
+        document.getElementById('stat-total-customers').innerText = state.customers.length;
+        document.getElementById('stat-pending-payments').innerText = "Rs. " + pending.toLocaleString();
+
+        // Activity List
+        const list = document.getElementById('dashboard-activity-list');
+        list.innerHTML = '';
+        if (state.payments.length === 0 && (!state.diary[today] || Object.keys(state.diary[today]).length === 0)) {
+            list.innerHTML = `<p class="text-secondary text-center" data-i18n="no_activity">No activity today</p>`;
+        } else {
+            // Show last 5 activities
+            const activities = [];
+            // Add entries
+            if (state.diary[today]) {
+                Object.keys(state.diary[today]).forEach(cid => {
+                    const c = state.customers.find(cust => cust.id === cid);
+                    const l = (state.diary[today][cid].morning || 0) + (state.diary[today][cid].evening || 0);
+                    activities.push({ text: `Milk: ${c?.name || 'Unknown'} - ${l}L`, type: 'milk' });
+                });
+            }
+            // Add payments
+            state.payments.slice(-3).forEach(p => {
+                const c = state.customers.find(cust => cust.id === p.customerId);
+                activities.push({ text: `Paid: ${c?.name || 'Unknown'} - Rs. ${p.amount}`, type: 'pay' });
+            });
+
+            activities.reverse().slice(0, 5).forEach(a => {
+                const div = document.createElement('div');
+                div.className = 'item-card';
+                div.style.padding = '0.75rem';
+                div.innerHTML = `<p style="font-size:0.9rem">${a.text}</p>`;
+                list.appendChild(div);
+            });
+        }
+        applyLanguage();
+    }
+
+    // --- PDF Export ---
+    function exportPDF(type) {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const dict = translations[state.lang];
+        
+        doc.setFontSize(22);
+        doc.text(dict.app_title, 20, 20);
+        
+        doc.setFontSize(14);
+        const title = type === 'daily' ? 'Daily Report' : 'Monthly Report';
+        doc.text(`${title} - ${new Date().toLocaleDateString()}`, 20, 30);
+
+        const rows = [];
+        const headers = [["Customer", "Milk (L)", "Amount (Rs)", "Balance"]];
+
+        if (type === 'daily') {
+            const today = new Date().toISOString().split('T')[0];
+            const entries = state.diary[today] || {};
+            state.customers.forEach(c => {
+                const entry = entries[c.id] || { morning: 0, evening: 0 };
+                const liters = (entry.morning || 0) + (entry.evening || 0);
+                const cost = liters * state.pricePerLiter;
+                const balance = getCustomerBalance(c.id);
+                rows.push([c.name, liters, cost, balance]);
+            });
+        } else {
+            state.customers.forEach(c => {
+                let monthlyLiters = 0;
+                const thisMonth = new Date().getMonth();
+                const thisYear = new Date().getFullYear();
+                
+                Object.keys(state.diary).forEach(date => {
+                    const d = new Date(date);
+                    if (d.getMonth() === thisMonth && d.getFullYear() === thisYear) {
+                        const entry = state.diary[date][c.id];
+                        if (entry) monthlyLiters += (entry.morning || 0) + (entry.evening || 0);
+                    }
+                });
+
+                rows.push([c.name, monthlyLiters, monthlyLiters * state.pricePerLiter, getCustomerBalance(c.id)]);
+            });
+        }
+
+        doc.autoTable({
+            startY: 40,
+            head: headers,
+            body: rows,
+            theme: 'striped'
+        });
+
+        doc.save(`Milk_Report_${type}_${new Date().toISOString().split('T')[0]}.pdf`);
+    }
+
+    // Start App
+    init();
+
+</script>
+
+</body>
+</html>
